@@ -1,0 +1,101 @@
+---
+title: "Pipeline 03: ARG-Rich E. coli MAG and Host Context Analysis"
+author: "Mary Chege"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE
+)
+
+options(stringsAsFactors = FALSE)
+
+# Load required package
+library(readxl)
+
+# Define paths relative to scripts/03_arg_rich_ecoli_analysis/
+DATA_DIR <- "../../data"
+
+# Final combined supplementary workbook
+SUPPL_WORKBOOK <- file.path(
+  DATA_DIR,
+  "Baboon_AMR_Supplementary_Tables_S1-S6_Chege et al.2026.xlsx"
+)
+
+# Verify that the workbook exists
+if (!file.exists(SUPPL_WORKBOOK)) {
+  stop(
+    "Supplementary workbook not found: ",
+    SUPPL_WORKBOOK
+  )
+}
+
+# Anonymized identifier for the focal sample
+focal_sample_id <- "F58-W"
+```
+
+## Load Host Metadata and MAG Characteristics
+
+```{r import-host-mag-data}
+
+# S1: Host metadata and sequencing metrics
+metadata_df <- read_excel(
+  SUPPL_WORKBOOK,
+  sheet = 1
+)
+
+# S2: MAG quality metrics, taxonomy and functional profiles
+mag_metrics_df <- read_excel(
+  SUPPL_WORKBOOK,
+  sheet = 2,
+  skip = 1
+)
+
+```
+
+## Verify Imported Data
+
+```{r data-validation}
+
+# Summarize imported records
+cat("Host metadata records:", nrow(metadata_df), "\n")
+cat("MAG records:", nrow(mag_metrics_df), "\n")
+cat("Focal sample identifier:", focal_sample_id, "\n")
+
+# Confirm expected MAG count
+if (nrow(mag_metrics_df) != 724L) {
+  stop(
+    "Unexpected MAG count in S2. Expected 724, found ",
+    nrow(mag_metrics_df),
+    ". Check worksheet and header settings."
+  )
+}
+
+# Confirm metadata import is not empty
+stopifnot(nrow(metadata_df) > 0)
+
+# Inspect available columns
+cat("\nHost metadata columns:\n")
+print(colnames(metadata_df))
+
+cat("\nMAG metrics columns:\n")
+print(colnames(mag_metrics_df))
+
+cat("\nData imported successfully.\n")
+```
+
+## Analysis Overview
+
+This script imports and validates host metadata and MAG characteristics used to examine the ecological and genomic context of an ARG-rich *Escherichia coli* MAG identified in the Amboseli baboon gut metagenomic dataset.
+
+The focal sample is represented by the anonymized identifier **F58-W**.
+
+Supplementary Tables S1 and S2 contain host metadata, sequencing metrics, MAG quality assessments, taxonomic classifications, and functional profiles relevant to the analysis.
+
+The associated study analyses consider the ARG-rich MAG alongside host characteristics and ecological context. Supplementary Figure S4 presents recorded spatial locations of five baboon social groups and waterholes known to be shared with livestock.
+
+This script imports finalized analytical outputs. It does not independently reproduce the phylogenetic analysis, spatial visualization, or original genome annotation workflow.
