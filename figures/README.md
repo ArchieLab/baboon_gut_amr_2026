@@ -23,11 +23,11 @@ These figures provide additional information on the study population, reconstruc
  Taxonomic composition and sample-level detection of high- and medium-quality metagenome-assembled genomes (MAGs), including phylum- and family-level classifications.
 * **Supplementary Figure S3: ARG Distribution by Social Group and Season**
 Distribution of detected antimicrobial resistance genes across baboon social groups and sampling seasons.
-  * **Supplementary Figure 4: Expanded Spatial Map**
+* **Supplementary Figure 4: Expanded Spatial Map**
 Detailed spatial map tracking the movements of sampled social groups during May 2014 relative to the Viyela outlier and specific water holes known to be shared with livestock.
-  * **Supplementary Figure S5: Virulence Factor Distribution by Social Group**
+* **Supplementary Figure S5: Virulence Factor Distribution by Social Group**
 Distribution of predicted virulence factors across baboon social groups.
-  * **Supplementary Figure S6: Virulence Factor Distribution by Season**
+* **Supplementary Figure S6: Virulence Factor Distribution by Season**
 Distribution of predicted virulence factors across the sampled seasons.
 * **Supplementary Figure 7: Genomic Co-localization Maps**
   Linear gene maps of representative assembled contigs from the outlier MAG (VIY-55519), demonstrating the physical integration and close proximity of ARGs with ExPEC virulence determinants.
