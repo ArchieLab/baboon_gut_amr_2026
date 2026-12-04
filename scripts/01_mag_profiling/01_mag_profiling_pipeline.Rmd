@@ -1,5 +1,5 @@
 ---
-title: "Pipeline 01: MAG Taxonomy Profiling & Master Metrics Consolidation"
+title: "Pipeline 01: MAG Taxonomy Profiling & Master Metrics Summary"
 author: "Mary Chege"
 date: "`r Sys.Date()`"
 output: html_document
@@ -9,78 +9,107 @@ output: html_document
 knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
 options(stringsAsFactors = FALSE)
 
-
-# Load consolidated suite of core data manipulation and Excel packages
+# Original packages retained.
 library(tidyverse)
 library(readxl)
 library(writexl)
 library(janitor)
 
-# Setup paths relative to scripts/01_mag_profiling/ for team portability
+# Paths relative to scripts/01_mag_profiling/ when this Rmd is knitted.
 DATA_DIR   <- "../../data"
 OUTPUT_DIR <- "../../results/tables"
-
-# Ensure output directory exists
 dir.create(OUTPUT_DIR, showWarnings = FALSE, recursive = TRUE)
 
-# File inputs
-METRICS_INPUT_PATH <- file.path(DATA_DIR, "Supplementary_Table 2.xlsx")
-GTDB_INPUT_PATH    <- file.path(DATA_DIR, "Book3-classification.xlsx")
+# Final combined workbook: Supplementary Tables S1-S6.
+METRICS_INPUT_PATH <- file.path(
+  DATA_DIR,
+  "Baboon_AMR_Supplementary_Tables_S1-S6_Chege et al.2026.xlsx"
+)
 
-# File outputs
+# Derived outputs: do not overwrite the submitted supplementary workbook.
 CSV_OUTPUT_PATH   <- file.path(OUTPUT_DIR, "Supplementary_Table_2_Updated.csv")
 EXCEL_OUTPUT_PATH <- file.path(OUTPUT_DIR, "Supplementary_Table_2_Updated.xlsx")
-# Load the master metrics sheet, skipping the title row
+
 if (!file.exists(METRICS_INPUT_PATH)) {
-  stop(paste("Could not find master metrics sheet at:", METRICS_INPUT_PATH))
+  stop("Could not find the combined supplementary workbook at: ", METRICS_INPUT_PATH)
 }
-metrics_df <- read_excel(METRICS_INPUT_PATH, skip = 1)
-
-# Load the GTDB-Tk classification sheet
-if (!file.exists(GTDB_INPUT_PATH)) {
-  stop(paste("Could not find GTDB-Tk classification sheet at:", GTDB_INPUT_PATH))
+if (length(excel_sheets(METRICS_INPUT_PATH)) < 2L) {
+  stop("The combined supplementary workbook has no second worksheet (Table S2).")
 }
-gtdb_df <- read_excel(GTDB_INPUT_PATH)
 
-# Force the first column of both tables to be named "genome" for seamless merging
+# Load final Table S2: CheckM2 metrics, GTDB-Tk taxonomy and functional profiles.
+# Assumes the same one-row title/header layout as the original Table S2.
+# Inspect names(metrics_df) and nrow(metrics_df) if the workbook layout changes.
+metrics_df <- read_excel(METRICS_INPUT_PATH, sheet = 2, skip = 1)
+
+if (ncol(metrics_df) == 0L) {
+  stop("No columns were read from Table S2. Verify the worksheet and skip setting.")
+}
+if (nrow(metrics_df) != 724L) {
+  warning(
+    "Expected 724 MAG records in Table S2; found ", nrow(metrics_df),
+    ". Verify sheet = 2 and skip = 1 before using the outputs."
+  )
+}
+
+# Retain the original first-column naming convention for downstream scripts.
+# Confirm that the first worksheet column really contains the genome/MAG ID.
+message("S2 first input column: ", names(metrics_df)[1])
 colnames(metrics_df)[1] <- "genome"
-colnames(gtdb_df)[1]    <- "genome"
 
-# Standardize classification column by position (Column 2)
-colnames(gtdb_df)[2]    <- "classification"
+# S2 already includes the final GTDB-Tk taxonomy, so the former join to
+# a separate taxonomy classification workbook is no longer required.
+merged_df <- metrics_df
 
-# Step A: Perform Left Join with Taxonomy Classification
-merged_df <- metrics_df %>%
-  left_join(gtdb_df, by = "genome")
-
-# Step B: Impute Functional Counts (Replacing NAs with 0)
-# Ensures downstream analysis handles samples with 0 ARGs or Virulence Factors gracefully
-processed_df <- merged_df %>%
-  mutate(
-    No_of_ARGs = replace_na(No_of_ARGs, 0),
-    No_of_Virulence_factors = replace_na(No_of_Virulence_factors, 0)
+# Preserve the original handling of missing functional counts when available.
+# This assumes NA indicates no annotated hit for these count columns.
+count_cols <- c("No_of_ARGs", "No_of_Virulence_factors")
+missing_count_cols <- setdiff(count_cols, colnames(merged_df))
+if (length(missing_count_cols) > 0L) {
+  warning(
+    "Count columns absent from S2: ", paste(missing_count_cols, collapse = ", "),
+    ". Check the final workbook column names."
   )
+}
+present_count_cols <- intersect(count_cols, colnames(merged_df))
+processed_df <- merged_df
+if (length(present_count_cols) > 0L) {
+  processed_df <- merged_df %>%
+    mutate(across(all_of(present_count_cols), ~replace_na(.x, 0)))
+}
 
-# Step C: Simplify Genome/Bin ID Strings
-# Strip complex contextual prefixes to keep genome identifiers clean and legible
+# Preserve the original genome ID prefix-cleaning step.
 final_supp_table <- processed_df %>%
-  mutate(genome = genome %>%
-    str_remove_all("(?i)^(SocPer_Social_|SeasPer_Seasonal_|SocCo_)")
+  mutate(
+    genome = str_remove_all(
+      as.character(genome),
+      "(?i)^(SocPer_Social_|SeasPer_Seasonal_|SocCo_)"
+    )
   )
 
-# Targeted sanity check for the deep multi-drug resistant outlier (Viyela bin.11)
-print("--- Verifying Outlier MAG Presence & Metrics ---")
-verification_check <- final_supp_table %>% 
-  filter(str_detect(genome, "EA-b002-VIY-55519-23-May-2014_bin.11"))
+# General checks replace the earlier search for a named individual.
+cat("--- Verifying final Table S2 MAG records ---\n")
+cat("MAG rows:", nrow(final_supp_table), "\n")
+cat("Nonmissing genome identifiers:", sum(!is.na(final_supp_table$genome)), "\n")
+cat("Distinct genome identifiers:", n_distinct(final_supp_table$genome, na.rm = TRUE), "\n")
+if (anyDuplicated(final_supp_table$genome)) {
+  warning("Genome identifiers are not unique after prefix cleaning; review before joining.")
+}
 
-print(verification_check)
+# Optional check using only the approved publication-facing sample pseudonym.
+focal_mag <- final_supp_table %>%
+  filter(str_detect(genome, fixed("F58-W", ignore_case = TRUE)))
+if (nrow(focal_mag) > 0L) {
+  cat("Rows with focal sample pseudonym F58-W:", nrow(focal_mag), "\n")
+} else {
+  message("No F58-W text in MAG IDs; this may be normal if the pseudonym is stored in a separate sample column.")
+}
 
-# Save as CSV for flat-file workflows
+# Save derived copies for downstream workflows. The original final S2 remains unchanged.
 write_csv(final_supp_table, CSV_OUTPUT_PATH)
-print(paste("Flat-file summary successfully saved to:", CSV_OUTPUT_PATH))
-
-# Save as Excel Spreadsheet for supplementary material integration
+cat("Flat-file summary saved to:", CSV_OUTPUT_PATH, "\n")
 write_xlsx(final_supp_table, EXCEL_OUTPUT_PATH)
-print(paste("Excel publication table successfully saved to:", EXCEL_OUTPUT_PATH))
+cat("Derived Excel summary saved to:", EXCEL_OUTPUT_PATH, "\n")
+```
 
-
+*This script loads and summarizes the final curated MAG table (S2). It does not rerun the original assembly, CheckM2, dereplication, or GTDB-Tk workflows. Review identifiers and metadata before sharing any derived exports publicly.*
